@@ -1,0 +1,68 @@
+plugins {
+    id 'com.android.application' version '9.5.0'
+    id 'com.chaquo.python' version '17.2.0'
+}
+
+android {
+    namespace = 'com.amamiyaren.shiyin'
+    compileSdk { version = release(37) }
+    defaultConfig {
+        applicationId = 'com.amamiyaren.shiyin'
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 102
+        versionName = "1.0.2"
+        ndk { abiFilters 'arm64-v8a', 'x86_64' }
+    }
+    sourceSets.main.assets.srcDir '../desktop-ui/dist'
+    sourceSets.main.res.srcDir 'build/generated/icons'
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    signingConfigs {
+        local {
+            storeFile = file(System.getenv("SHIYIN_KEYSTORE") ?: "signing.jks")
+            storePassword = System.getenv("SHIYIN_STORE_PASSWORD")
+            keyAlias = "shiyin"
+            keyPassword = storePassword
+        }
+    }
+    buildTypes.release.signingConfig = signingConfigs.local
+}
+
+chaquopy {
+    defaultConfig {
+        version = "3.12"
+        buildPython(file('../.venv/Scripts/python.exe').absolutePath)
+        pip {
+            install "cryptography==42.0.8"
+            install "httpx[http2]==0.28.1"
+            install "httpx-ws==0.8.2"
+            install "mutagen==1.47.0"
+            install "python-dotenv"
+            install "urllib3"
+            install "humanize==4.15.0"
+            options "--timeout", "45", "--retries", "2"
+        }
+    }
+    sourceSets.main.srcDir 'build/generated/python'
+}
+
+tasks.register('stagePython', Sync) {
+    into 'build/generated/python'
+    from('..') {
+        include 'api/*.py', 'utils/*.py', 'downloader/*.py', 'desktop/__init__.py', 'desktop/account.py', 'desktop/service.py'
+    }
+    from('../.venv/Lib/site-packages') {
+        include 'qqmusic_api/**/*.py', 'qqmusic_api_python-*.dist-info/licenses/*'
+    }
+}
+tasks.register('stageIcons', Copy) {
+    from '../src-tauri/icons/128x128@2x.png'
+    into 'build/generated/icons/drawable-nodpi'
+    rename { 'shiyin.png' }
+}
+tasks.configureEach {
+    if (name == 'preBuild' || name.contains('PythonSources')) dependsOn('stagePython', 'stageIcons')
+}
