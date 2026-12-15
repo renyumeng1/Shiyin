@@ -721,14 +721,14 @@ describe('Android v1.0.2 features & Windows backward compatibility', () => {
     expect(taskList.querySelector('[data-task-id="t_fail_2"]')).toBeNull();
   });
 
-  it('keeps Windows Tauri client 100% compatible without exposing or calling Android-only commands', () => {
+  it('exposes the same library and playback functions on Windows', () => {
     const tauriApi = createTauriClient();
     expect(tauriApi.mode).toBe('tauri');
-    expect(tauriApi.destinationRestore).toBeUndefined();
-    expect(tauriApi.libraryCached).toBeUndefined();
-    expect(tauriApi.favoritePlaylists).toBeUndefined();
-    expect(tauriApi.lyricsGet).toBeUndefined();
-    expect(tauriApi.downloadClear).toBeUndefined();
+    expect(tauriApi.destinationRestore).toBeTypeOf('function');
+    expect(tauriApi.libraryCached).toBeTypeOf('function');
+    expect(tauriApi.favoritePlaylists).toBeTypeOf('function');
+    expect(tauriApi.lyricsGet).toBeTypeOf('function');
+    expect(tauriApi.downloadClear).toBeTypeOf('function');
   });
 
   it('parses bilingual LRC timestamps, multi-tag lines, offsets, and active line binary search accurately', () => {

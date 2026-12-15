@@ -91,7 +91,7 @@ export function AboutView({ isAndroid = false }: AboutViewProps = {}) {
                   {isAndroid ? 'Android 版本' : '桌面界面版本'}
                 </div>
                 <div className="about-meta-value" data-testid="about-version">
-                  {isAndroid ? 'v1.0.2' : 'v1.0.1'}
+                  v1.0.2
                 </div>
               </div>
               <div className="about-meta-item">

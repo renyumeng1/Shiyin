@@ -146,7 +146,6 @@ export function App({
 }: AppProps) {
   const api = useMemo(() => injectedApi ?? createDesktopApi(), [injectedApi]);
   const isAndroid = api.mode === 'android';
-  const supportsPlayQuality = api.mode !== 'tauri';
   const supportsLyrics = Boolean(api.lyricsGet);
   const win = useWindowControls(windowController);
 
@@ -1037,7 +1036,7 @@ export function App({
             <SettingsView
               quality={quality}
               playQuality={playQuality}
-              supportsPlayQuality={supportsPlayQuality}
+              supportsPlayQuality
               concurrency={concurrency}
               destination={destination}
               theme={theme}
@@ -1058,7 +1057,7 @@ export function App({
         selectedCount={activeBinding?.selectedCount ?? 0}
         hasActiveSongList={Boolean(activeBinding)}
         isPreviewMode={api.mode === 'preview'}
-        supportsPlayQuality={supportsPlayQuality}
+        supportsPlayQuality
         supportsLyrics={supportsLyrics}
         quality={quality}
         playQuality={playQuality}

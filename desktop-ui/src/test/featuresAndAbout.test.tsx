@@ -317,7 +317,7 @@ describe('Core views, download watch ordering, covers, login, and About page', (
 
     const developerEl = await screen.findByTestId('about-developer');
     expect(developerEl).toHaveTextContent(/^Amamiyaren$/);
-    expect(screen.getByTestId('about-version')).toHaveTextContent(/^v1\.0\.1$/);
+    expect(screen.getByTestId('about-version')).toHaveTextContent(/^v1\.0\.2$/);
     expect(screen.queryByText(/alien/i)).not.toBeInTheDocument();
 
     const licensesEl = screen.getByTestId('about-licenses');

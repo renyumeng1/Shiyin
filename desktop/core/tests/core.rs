@@ -68,6 +68,45 @@ fn read(core: &mut Core<Mock>, cursor: Value) -> Result {
 }
 
 #[test]
+fn restored_cache_supports_playback_and_cursor_and_unchanged_refresh() {
+    let mut core = setup(vec![rows(1..2, 2), rows(1..2, 2), rows(2..3, 2),
+        Ok(json!({"lyric":"[00:02]test"})),
+        Ok(json!({"items":[{"id":"p"}],"total":2,"end":true}))]);
+    let query = json!({"sessionId":"s","kind":"favorites"});
+    let first = core.invoke("library_cached", query.clone()).unwrap();
+    assert_eq!(core.invoke("library_refresh", query).unwrap(), first);
+    let more = read(&mut core, first["nextCursor"].clone()).unwrap();
+    assert_eq!(more["listId"], first["listId"]);
+    let song = json!({"sessionId":"s","listId":first["listId"],"mid":"2"});
+    assert_eq!(core.invoke("lyrics_get", song).unwrap()["lyric"], "[00:02]test");
+    let lists = core.invoke("favorite_playlists", json!({"sessionId":"s"})).unwrap();
+    assert_eq!(lists["total"], 1);
+    assert!(lists["nextCursor"].is_null());
+}
+
+#[test]
+fn clear_preserves_queued_indices_and_prelogin_destination() {
+    let mut core = Core::new(Mock(VecDeque::from([rows(1..3, 2), Err("IO"), Ok(json!({}))])));
+    let dest = core.authorize(std::env::temp_dir()).unwrap();
+    let sid = json!({"sessionId":"s"});
+    core.invoke("session_get", json!({})).unwrap();
+    let list = read(&mut core, Value::Null).unwrap();
+    let start = json!({"sessionId":"s","listId":list["listId"],"destinationId":dest["destinationId"],
+        "quality":"128","requestId":"a","concurrency":1,"selectedMids":["1","2"]});
+    core.invoke("download_start", start.clone()).unwrap();
+    assert!(core.run_next());
+    let removed = core.invoke("download_clear", sid.clone()).unwrap();
+    assert_eq!(removed["removedIds"].as_array().unwrap().len(), 1);
+    assert!(core.run_next());
+    let tasks = core.invoke("download_list", sid.clone()).unwrap();
+    assert_eq!(tasks[0]["mid"], "2");
+    assert_eq!(tasks[0]["state"], "succeeded");
+    core.invoke("download_clear", sid).unwrap();
+    assert_eq!(core.invoke("download_start", start).unwrap()["tasks"], json!([]));
+    assert!(!core.run_next());
+}
+
+#[test]
 fn bounded_concurrency_and_playback_scope() {
     let mut core = setup(vec![
         rows(1..4, 3),

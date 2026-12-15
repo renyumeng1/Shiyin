@@ -43,13 +43,14 @@ impl List {
             Value::Null => None,
             t => Some(t.as_u64().ok_or(INCOMPLETE)?).filter(|n| *n > 0 || count == 0),
         };
-        let total = reported.or(self.total);
+        let playlists = self.query["command"] == "favorite_playlists";
+        let total = if playlists && response["end"] == true { Some(count) } else { reported.or(self.total) };
         if self.total.is_some() && self.total != total
             || total.is_some_and(|n| n < count || (rows.is_empty() && n > count))
         {
             return Err(INCOMPLETE);
         }
-        let collections = self.query["command"] == "search" && self.query["args"]["kind"] != "song";
+        let collections = playlists || (self.query["command"] == "search" && self.query["args"]["kind"] != "song");
         let key = if collections { "id" } else { "mid" };
         let mut fresh = HashSet::new();
         let mut items = Vec::new();
@@ -94,7 +95,7 @@ struct Session {
     active: HashSet<usize>,
     id: Option<String>,
     lists: HashMap<String, List>,
-    destinations: HashMap<String, PathBuf>,
+    latest: HashMap<String, String>,
     batches: HashMap<String, (Value, String)>,
     tasks: Vec<Value>,
     queue: VecDeque<(usize, Value)>,
@@ -102,6 +103,7 @@ struct Session {
 }
 
 pub struct Core<A> {
+    destinations: HashMap<String, PathBuf>,
     adapter: A,
     seq: u64,
     session: Session,
@@ -109,6 +111,7 @@ pub struct Core<A> {
 impl<A: Adapter> Core<A> {
     pub fn new(adapter: A) -> Self {
         Self {
+            destinations: HashMap::new(),
             adapter,
             seq: 0,
             session: Session::default(),
@@ -131,7 +134,7 @@ impl<A: Adapter> Core<A> {
             return Err("IO");
         }
         let id = self.id();
-        self.session.destinations.insert(id.clone(), path.clone());
+        self.destinations.insert(id.clone(), path.clone());
         Ok(json!({"destinationId":id,"displayPath":path}))
     }
     pub fn watch(&mut self, id: &str, send: impl Fn(Value) + Send + 'static) -> Result {
@@ -170,17 +173,54 @@ impl<A: Adapter> Core<A> {
             _ => self.check(field(&args, "sessionId")?)?,
         }
         match cmd {
-            "favorites_page" | "collection_page" | "search" => self.page(cmd, args),
-            "play_resolve" => {
+            "favorites_page" | "favorite_playlists" | "collection_page" | "search" => self.page(cmd, args),
+            "library_cached" | "library_refresh" => {
+                let kind = field(&args, "kind")?;
+                let mut params = json!({"sessionId":self.session.id});
+                let source = match kind {
+                    "favorites" => "favorites_page",
+                    "daily" => { params["kind"] = json!("daily"); "collection_page" }
+                    _ => return Err(INVALID),
+                };
+                let raw = self.adapter.call(cmd, json!({"sessionId":self.session.id,"kind":kind}), &mut |_| {})?;
+                if raw.is_null() || raw["pending"] == true { return Ok(raw); }
+                if let Some(previous) = self.session.latest.get(kind).and_then(|id| self.session.lists.get(id)) {
+                    let first = &previous.pages[0];
+                    if first["items"] == raw["items"] && first["total"] == raw["total"] {
+                        return Ok(first.clone());
+                    }
+                }
+                let id = self.id();
+                let mut list = List { query: json!({"command":source,"args":params}), ..Default::default() };
+                let page = list.append(&id, raw)?;
+                self.session.latest.insert(kind.to_owned(), id.clone());
+                self.session.lists.insert(id, list);
+                Ok(page)
+            }
+            "play_resolve" | "lyrics_get" => {
                 let list = self.session.lists.get(field(&args, "listId")?).ok_or("STALE_LIST")?;
                 let mid = field(&args, "mid")?;
                 if !list.items.get(mid).is_some_and(|song| song["mid"] == mid) {
                     return Err(INVALID);
                 }
-                self.adapter.call(cmd, json!({"sessionId":self.session.id, "mid":mid}), &mut |_| {})
+                self.adapter.call(cmd, json!({"sessionId":self.session.id, "mid":mid, "quality":args["quality"]}), &mut |_| {})
             }
             "download_start" => self.start(args),
             "download_list" => Ok(Value::Array(self.tasks(&args["batchId"]))),
+            "download_clear" => {
+                // The worker reports progress by index. Preserve live slots until idle.
+                let mut removed = vec![];
+                for task in &mut self.session.tasks {
+                    if matches!(task["state"].as_str(), Some("succeeded" | "failed")) {
+                        removed.push(task["taskId"].take());
+                        *task = Value::Null;
+                    }
+                }
+                if self.session.active.is_empty() && self.session.queue.is_empty() {
+                    self.session.tasks.clear();
+                }
+                Ok(json!({"removedIds":removed}))
+            }
             _ => Err(INVALID),
         }
     }
@@ -188,7 +228,7 @@ impl<A: Adapter> Core<A> {
         let fields = args.as_object_mut().ok_or(INVALID)?;
         let cursor = fields.remove("cursor").unwrap_or_default();
         let allowed: &[&str] = match cmd {
-            "favorites_page" => &["sessionId"],
+            "favorites_page" | "favorite_playlists" => &["sessionId"],
             "search" => &["sessionId", "kind", "keyword"],
             _ => &["sessionId", "kind", "id", "shareUrl"],
         };
@@ -236,7 +276,7 @@ impl<A: Adapter> Core<A> {
         self.session
             .tasks
             .iter()
-            .filter(|t| batch.is_null() || t["batchId"] == *batch)
+            .filter(|t| !t.is_null() && (batch.is_null() || t["batchId"] == *batch))
             .cloned()
             .collect()
     }
@@ -269,7 +309,6 @@ impl<A: Adapter> Core<A> {
             .get(field(&args, "listId")?)
             .ok_or("STALE_LIST")?;
         let directory = self
-            .session
             .destinations
             .get(field(&args, "destinationId")?)
             .ok_or(INVALID)?;

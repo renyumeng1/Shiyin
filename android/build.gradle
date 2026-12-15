@@ -52,7 +52,7 @@ chaquopy {
 tasks.register('stagePython', Sync) {
     into 'build/generated/python'
     from('..') {
-        include 'api/*.py', 'utils/*.py', 'downloader/*.py', 'desktop/__init__.py', 'desktop/account.py', 'desktop/service.py'
+        include 'api/*.py', 'utils/*.py', 'downloader/*.py', 'desktop/__init__.py', 'desktop/account.py', 'desktop/service.py', 'desktop/library_cache.py'
     }
     from('../.venv/Lib/site-packages') {
         include 'qqmusic_api/**/*.py', 'qqmusic_api_python-*.dist-info/licenses/*'

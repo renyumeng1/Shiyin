@@ -12,7 +12,7 @@ from desktop.service import dispatch
 
 with patch.object(sys, "path", [str(Path(__file__).resolve().parents[1] / "android/src/main/python"), *sys.path]):
     import mobile
-    from library_cache import LibraryCache
+    from desktop.library_cache import LibraryCache
 
 
 def fake_account():
@@ -42,7 +42,7 @@ class MobileLibrary(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             cache = LibraryCache(directory, account)
             page = dict(items=[dict(mid="example")])
-            with patch("library_cache.date") as clock:
+            with patch("desktop.library_cache.date") as clock:
                 clock.today.return_value.isoformat.return_value = "2000-01-01"
                 for kind in cache.kinds:
                     cache.save(kind, page)

@@ -8,9 +8,9 @@ QQ 音乐客户端下载的部分歌曲采用加密格式，换到其他播放�
 
 下载时，拾音会把能获取到的**歌词和专辑封面写入音频文件的元数据**。把歌曲复制到另一台设备时，只需带走音乐文件，支持读取内嵌标签的播放器就能显示封面和歌词。
 
-**[下载 Android 安装包](https://github.com/renyumeng1/Shiyin/releases/download/v1.0.2/Shiyin-1.0.2.apk)** · [版本记录](https://github.com/renyumeng1/Shiyin/releases) · [反馈问题](https://github.com/renyumeng1/Shiyin/issues)
+**[下载 Windows x64 安装包](https://github.com/renyumeng1/Shiyin/releases/download/v1.0.2/Shiyin-1.0.2-x64-setup.exe)** · **[下载 Android 安装包](https://github.com/renyumeng1/Shiyin/releases/download/v1.0.2/Shiyin-1.0.2.apk)** · [版本记录](https://github.com/renyumeng1/Shiyin/releases) · [反馈问题](https://github.com/renyumeng1/Shiyin/issues)
 
-当前版本为 Android 1.0.2，支持 Android 8.0 及以上的 arm64-v8a 和 x86_64 设备。仓库同时包含 Windows 客户端源码，本次发布提供 APK。
+当前版本为 1.0.2。Windows 用户运行 x64 安装程序，Android 用户安装 APK，支持 Android 8.0 及以上的 arm64-v8a 和 x86_64 设备。
 
 ## 下载日推和红心歌曲
 
@@ -38,7 +38,17 @@ QQ 音乐客户端下载的部分歌曲采用加密格式，换到其他播放�
 
 下载并发数可设为 1 到 10。在「下载中心」点击「清空已结束」会移除成功和失败记录，保留本地歌曲以及排队和运行中的任务。
 
-Android 版在设备上处理账号和曲库请求。登录凭据及列表首页缓存使用 Android Keystore 管理的密钥加密。反馈问题时请勿附上登录二维码、Cookie 或带签名的音频链接。
+登录凭据及列表首页缓存在本机加密保存，Windows 使用 DPAPI，Android 使用由 Android Keystore 管理的密钥。反馈问题时请勿附上登录二维码、Cookie 或带签名的音频链接。
+
+## 从源码构建 Windows
+
+在 Windows x64 上准备好 Node.js 22、uv、Rust MSVC 工具链、Visual Studio C++ 构建工具和 WebView2。打开 PowerShell，在仓库根目录运行以下命令。
+
+```powershell
+.\desktop\build-windows.ps1
+```
+
+默认输出目录为 `src-tauri/target/release/bundle/nsis/`。本次 Windows 版本的源码见 [v1.0.2-windows](https://github.com/renyumeng1/Shiyin/tree/v1.0.2-windows)。
 
 ## 从源码构建 Android
 

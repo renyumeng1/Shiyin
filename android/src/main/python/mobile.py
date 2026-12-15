@@ -7,7 +7,7 @@ import secrets
 import tempfile
 import time
 from datetime import date
-from library_cache import LibraryCache
+from desktop.library_cache import LibraryCache
 from pathlib import Path
 
 def uid():

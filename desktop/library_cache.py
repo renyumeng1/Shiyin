@@ -1,4 +1,4 @@
-"""Account-scoped first-page snapshots. Session IDs and playback URLs stay in memory."""
+"""Encrypted library snapshots shared by the Android and Windows clients."""
 import hashlib
 import json
 import os

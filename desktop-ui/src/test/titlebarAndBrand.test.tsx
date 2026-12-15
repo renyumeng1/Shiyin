@@ -115,7 +115,7 @@ describe('拾音 brand overhaul and integrated frameless titlebar', () => {
     expect(await screen.findByTestId('about-brand-title')).toHaveTextContent(/^拾音$/);
     expect(screen.getByAltText('拾音 应用图标')).toBeInTheDocument();
     expect(screen.getByTestId('about-developer')).toHaveTextContent(/^Amamiyaren$/);
-    expect(screen.getByTestId('about-version')).toHaveTextContent(/^v1\.0\.1$/);
+    expect(screen.getByTestId('about-version')).toHaveTextContent(/^v1\.0\.2$/);
     expect(container.textContent).not.toMatch(/musicdown/i);
   });
 

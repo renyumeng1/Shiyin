@@ -355,20 +355,12 @@ export function useAudioPlayer({
       setStatus('loading');
 
       try {
-        const resolveParams =
-          api.mode === 'tauri'
-            ? {
-                sessionId: sid,
-                listId: activeListId,
-                mid: song.mid,
-              }
-            : {
-                sessionId: sid,
-                listId: activeListId,
-                mid: song.mid,
-                quality: requestedQuality,
-              };
-        const resolved = await api.playResolve(resolveParams);
+        const resolved = await api.playResolve({
+          sessionId: sid,
+          listId: activeListId,
+          mid: song.mid,
+          quality: requestedQuality,
+        });
 
         if (gen !== playGenRef.current || sessionIdRef.current !== sid) {
           return;
@@ -479,7 +471,6 @@ export function useAudioPlayer({
 
     if (
       api.mode === 'preview' ||
-      api.mode === 'tauri' ||
       !sessionIdRef.current ||
       !currentSongRef.current ||
       !listIdRef.current ||

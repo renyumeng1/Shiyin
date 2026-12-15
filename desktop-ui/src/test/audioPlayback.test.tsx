@@ -215,7 +215,7 @@ describe('Direct audio playback, independence from selection, session cleanup, a
     expect(screen.getByTestId('selected-count-pill')).toHaveTextContent('已选 1 首');
     expect(api.playResolve).not.toHaveBeenCalled();
 
-    // Click Play on song 1 -> calls play_resolve with exact {sessionId, listId, mid} and leaves selection untouched!
+    // Playback uses the listening preference without changing the selection.
     await user.click(screen.getByLabelText('播放 桂花谣'));
 
     await waitFor(() => {
@@ -223,6 +223,7 @@ describe('Direct audio playback, independence from selection, session cleanup, a
         sessionId: 'sess_play_1',
         listId: 'fav_play_list',
         mid: 'mid_play_1',
+        quality: '320',
       });
     });
 
@@ -307,6 +308,7 @@ describe('Direct audio playback, independence from selection, session cleanup, a
         sessionId: 'sess_play_1',
         listId: 'fav_play_list',
         mid: 'mid_play_2',
+        quality: '320',
       });
     });
     await waitFor(() => {

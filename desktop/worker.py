@@ -4,6 +4,8 @@ import json
 import logging
 import os
 import sys
+from datetime import date
+from desktop.library_cache import LibraryCache
 
 
 async def serve(stream, output):
@@ -12,6 +14,31 @@ async def serve(stream, output):
     from desktop.service import Transfers, dispatch
 
     api = Account()
+    cache = LibraryCache(api.store.parent, api)
+    pending = {}
+
+    async def stop_refresh():
+        for task in pending.values():
+            task.cancel()
+        await asyncio.gather(*pending.values(), return_exceptions=True)
+        pending.clear()
+
+    async def refresh(kind, sid):
+        cmd = "favorites_page" if kind == "favorites" else "collection_page"
+        query = dict(sessionId=sid, page=1)
+        if kind == "daily":
+            query["kind"] = kind
+        today = date.today()
+        page = await asyncio.wait_for(dispatch(api, cmd, query, None), 45)
+        if sid != api.session_id:
+            raise Failure("AUTH_EXPIRED")
+        if kind == "daily" and today != date.today():
+            raise Failure("UNAVAILABLE")
+        if cache.latest.get(kind) != (today, page):
+            cache.save(kind, page)
+            cache.latest[kind] = today, page
+        return page
+
     transfers = Transfers()
     while line := await asyncio.to_thread(stream.readline):
         request_id = None
@@ -24,11 +51,28 @@ async def serve(stream, output):
             request = json.loads(line)
             request_id = request["id"]
             command, args = request["command"], request["args"]
-            if command == "download_tick":
+            if command in ("library_cached", "library_refresh"):
+                sid, kind = args["sessionId"], args["kind"]
+                if not sid or sid != api.session_id:
+                    raise Failure("AUTH_REQUIRED")
+                if kind not in cache.kinds:
+                    raise Failure("INVALID_SELECTION")
+                if command == "library_cached":
+                    result = cache.load(kind)
+                else:
+                    key = (sid, kind)
+                    if key not in pending:
+                        pending[key] = asyncio.create_task(refresh(kind, sid))
+                    result = pending.pop(key).result() if pending[key].done() else {"pending": True}
+            elif command == "download_tick":
                 result = await transfers.tick(api, args)
             else:
+                if command == "logout" or command.startswith("login_"):
+                    await stop_refresh()
+                    cache.latest.clear()
                 if command == "logout":
                     await transfers.stop()
+                    cache.clear()
                 result = await dispatch(api, command, args, lambda event: send(progress=event))
             send(result=result)
         except Failure as error:
@@ -45,6 +89,7 @@ async def serve(stream, output):
         finally:
             if transfers.owner and transfers.owner != api.session_id:
                 await transfers.stop()
+    await stop_refresh()
     await transfers.stop()
 
 

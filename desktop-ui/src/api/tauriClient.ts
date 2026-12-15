@@ -4,6 +4,8 @@ import {
   CollectionPageParams,
   DesktopApi,
   Destination,
+  DownloadClearResult,
+  LyricsResult,
   DownloadListParams,
   DownloadStartParams,
   DownloadStartResult,
@@ -125,6 +127,16 @@ export function createTauriClient(): DesktopApi {
       return invokeContract<Destination | null>('destination_choose', {});
     },
 
+    destinationRestore: () => invokeContract<Destination | null>('destination_restore'),
+    libraryCached: ({ sessionId, kind }) =>
+      invokeContract<Page<Song> | null>('library_cached', { sessionId, kind }),
+    favoritePlaylists: ({ sessionId, cursor }) =>
+      invokeContract<Page<Collection>>('favorite_playlists', { sessionId, cursor }),
+    lyricsGet: ({ sessionId, listId, mid }) =>
+      invokeContract<LyricsResult>('lyrics_get', { sessionId, listId, mid }),
+    downloadClear: ({ sessionId }) =>
+      invokeContract<DownloadClearResult>('download_clear', { sessionId }),
+
     downloadStart(params: DownloadStartParams): Promise<DownloadStartResult> {
       return invokeContract<DownloadStartResult>('download_start', {
         sessionId: params.sessionId,
@@ -169,6 +181,7 @@ export function createTauriClient(): DesktopApi {
         sessionId: params.sessionId,
         listId: params.listId,
         mid: params.mid,
+        quality: params.quality,
       });
     },
   };
